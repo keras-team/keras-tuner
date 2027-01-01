@@ -99,29 +99,40 @@ class HyperParameters:
         Note that any Python code under this scope will execute regardless of
         whether the condition is met.
 
-        This feature is for the `Tuner` to collect more information of the
-        search space and the current trial.  It is especially useful for model
-        selection. If the parent `HyperParameter` is for model selection, the
-        `HyperParameter`s in a model should only be active when the model
-        selected, which can be implemented using `conditional_scope`.
+        Define each hyperparameter inside its scope before checking which
+        model to build. This registers both `units` and `filters` in the search
+        space. The MLP tunes `units` and the CNN tunes `filters`.
 
         Examples:
 
         ```python
-        def MyHyperModel(HyperModel):
+        import keras
+        import keras_tuner as kt
+
+
+        class MyHyperModel(kt.HyperModel):
             def build(self, hp):
-                model = Sequential()
-                model.add(Input(shape=(32, 32, 3)))
+                model = keras.Sequential([keras.Input(shape=(32, 32, 3))])
                 model_type = hp.Choice("model_type", ["mlp", "cnn"])
+
                 with hp.conditional_scope("model_type", ["mlp"]):
+                    units = hp.Int("units", 32, 128, step=32)
                     if model_type == "mlp":
-                        model.add(Flatten())
-                        model.add(Dense(32, activation='relu'))
+                        model.add(keras.layers.Flatten())
+                        model.add(keras.layers.Dense(units, activation="relu"))
+
                 with hp.conditional_scope("model_type", ["cnn"]):
+                    filters = hp.Choice("filters", [32, 64])
                     if model_type == "cnn":
-                        model.add(Conv2D(64, 3, activation='relu'))
-                        model.add(GlobalAveragePooling2D())
-                model.add(Dense(10, activation='softmax'))
+                        model.add(
+                            keras.layers.Conv2D(filters, 3, activation="relu")
+                        )
+                        model.add(keras.layers.GlobalAveragePooling2D())
+
+                model.add(keras.layers.Dense(10, activation="softmax"))
+                model.compile(
+                    optimizer="adam", loss="sparse_categorical_crossentropy"
+                )
                 return model
         ```
 
